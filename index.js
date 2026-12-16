@@ -1,3 +1,5 @@
+const leadingGlobalSelector = /^(?:(?:html|:root)(?:\s+body)?|body)(?=$|[\s.#:>+~]|\[|\/\*)/;
+
 /**
  * @type {import('postcss').PluginCreator<{
  *  prefix: string,
@@ -64,12 +66,13 @@ const prefixPlugin = options => {
             }
 
             // replace :root, body, html with the prefix
-            if ([':root', 'body', 'html'].some(globalSel => selector.startsWith(globalSel))) {
+            const globalMatch = leadingGlobalSelector.exec(selector);
+            if (globalMatch) {
               if (options.skipGlobalSelectors) {
                 return selector;
               }
 
-              return selector.replace(/(html\s+body|:root\s+body|html|:root|body)/gm, prefix);
+              return prefix + selector.slice(globalMatch[0].length);
             }
 
             return prefixWithSpace + selector;

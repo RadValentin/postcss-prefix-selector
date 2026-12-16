@@ -373,6 +373,41 @@ it('should replace :root, body and html with the prefix', () => {
   assert.equal(out, expected);
 });
 
+it('preserves selectors and attribute values that follow a global selector', () => {
+  const css = 'html body .body, :root .html, body[data-layout="body"], body/* theme */ .card {}';
+  const result = postcss([prefixer({ prefix: '.prefix' })]).process(css, { from: undefined });
+
+  assert.deepEqual(result.root.first.selectors, [
+    '.prefix .body',
+    '.prefix .html',
+    '.prefix[data-layout="body"]',
+    '.prefix .card',
+  ]);
+});
+
+it('scopes lookalike names when global selectors are skipped', () => {
+  const css = 'html-panel, bodyguard, :rooted .card, html|body, body {}';
+  const result = postcss([prefixer({ prefix: '.prefix', skipGlobalSelectors: true })]).process(
+    css,
+    { from: undefined }
+  );
+
+  assert.deepEqual(result.root.first.selectors, [
+    '.prefix html-panel',
+    '.prefix bodyguard',
+    '.prefix :rooted .card',
+    '.prefix html|body',
+    'body',
+  ]);
+});
+
+it('keeps the prefix literal when replacing a global selector', () => {
+  const prefix = '[data-scope="$&"]';
+  const result = postcss([prefixer({ prefix })]).process('body .card {}', { from: undefined });
+
+  assert.deepEqual(result.root.first.selectors, [`${prefix} .card`]);
+});
+
 it('should skip global selectors when option is enabled', () => {
   const out = postcss()
     .use(
