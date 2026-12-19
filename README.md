@@ -6,7 +6,12 @@
 [![Downloads][downloads-image]][downloads-url]
 [![Gitpod ready-to-code][gitpod-image]][gitpod-url]
 
-> Prefix every CSS selector with a custom namespace `.a => .prefix .a`
+> Scope an existing stylesheet to a wrapper by prefixing its selectors.
+
+When you embed a widget, its stylesheet might contain generic selectors like
+`.title` that also match elements elsewhere on the host page. This plugin
+rewrites those selectors to match only inside the widget wrapper. Host-page CSS
+can still style the widget, and keyframe names stay unchanged.
 
 ## Table of Contents
 
@@ -21,47 +26,68 @@
 
 ## Install
 
-```console
-$ npm install postcss-prefix-selector
+```sh
+npm install postcss@8 postcss-prefix-selector
 ```
 
 ## Usage with PostCSS
 
-A prefix is added before most selectors. Below is an example of how CSS will be transformed by adding a prefix called `.namespace`.
+For a weather widget, add a wrapper class to the widget markup. The host page
+can keep using its own `.title` elements outside the wrapper:
+
+```html
+<h2 class="title">Host page title</h2>
+
+<section class="weather-widget">
+  <h2 class="title">Local forecast</h2>
+  <p class="temperature">21°C</p>
+</section>
+```
+
+Save this example as `scope-widget.cjs` and run `node scope-widget.cjs`:
 
 ```js
-const prefixer = require('postcss-prefix-selector')
+const postcss = require('postcss');
+const prefixer = require('postcss-prefix-selector');
 
-// css to be processed
-const css = fs.readFileSync("input.css", "utf8")
+const css = `
+.title {
+  color: navy;
+}
 
-const out = postcss().use(prefixer({
-  prefix: '.namespace',
-  exclude: ['.c'],
-})).process(css).css
+.temperature {
+  font-weight: 600;
+}
+`.trim();
+
+postcss([prefixer({ prefix: '.weather-widget' })])
+  .process(css, { from: undefined })
+  .then(result => console.log(result.css))
+  .catch(error => {
+    console.error(error);
+    process.exitCode = 1;
+  });
 ```
+
+The resulting CSS matches the widget's elements, not the host page's heading:
 
 ```css
-/* Input */
-.a, .b {
-  color: aqua;
+.weather-widget .title {
+  color: navy;
 }
 
-.c {
-  color: coral;
-}
-
-/* Output */
-.namespace .a, .namespace .b {
-  color: aqua;
-}
-
-.c {
-  color: coral;
+.weather-widget .temperature {
+  font-weight: 600;
 }
 ```
 
-Please note that global selectors (`html`, `body`, `:root`) cannot be prefixed so instead they will be replaced with the prefix. This behaviour can be disabled with the `skipGlobalSelectors` option.
+Use `exclude` if a selector should stay unchanged, for example
+`exclude: ['.visually-hidden']`.
+
+By default, a leading `html`, `body`, or `:root` is replaced with the prefix, so
+styles originally aimed at the document can apply to the wrapper. Set
+`skipGlobalSelectors: true` to leave those selectors unchanged. For example,
+with a `.namespace` prefix:
 
 ```css
 /* Input */
@@ -75,29 +101,27 @@ body { margin: 0; }
 .namespace { margin: 0; }
 ```
 
-It's also possible to customize the way prefixing is done by defining a transform function:
+Use a `transform` callback to override how particular selectors are rewritten.
+For example, to match a `body` element with the namespace class instead of an
+arbitrary wrapper, use the same imports with:
 
 ```js
-const out = postcss().use(prefixer({
+const plugin = prefixer({
   prefix: '.namespace',
-  // Optional transform callback for case-by-case overrides
-  transform: function (prefix, selector, prefixedSelector, filePath, rule) {
+  transform(prefix, selector, prefixedSelector) {
     if (selector === 'body') {
       return 'body' + prefix;
-    } else {
-      return prefixedSelector;
     }
-  }
-})).process(css).css
+    return prefixedSelector;
+  },
+});
+
+const css = 'body {\n  background: red;\n}';
+const out = postcss([plugin]).process(css, { from: undefined }).css;
+console.log(out);
 ```
 
 ```css
-/* Input */
-body {
-  background: red;
-}
-
-/* Output */
 body.namespace {
   background: red;
 }
@@ -203,7 +227,7 @@ export default defineConfig({
 | `transform` | `Function` | In cases where you may want to use the prefix differently for different selectors, it is possible to pass in a custom transform method |
 | `ignoreFiles` | `string[]` or `RegExp[]` | List of ignored files for processing |
 | `includeFiles` | `string[]` or `RegExp[]` | List of included files for processing |
-| `skipGlobalSelectors` | `boolean` |  When enabled, global selectors (`html`, `body`, `root`) won't be modified by the prefixer. Default: `false`. | 
+| `skipGlobalSelectors` | `boolean` | Leave selectors with a leading `html`, `body`, or `:root` unchanged. Default: `false`. |
 
 ## Maintainer
 
@@ -211,9 +235,8 @@ This project was originally created by [@jongleberry](https://github.com/jonatha
 
 ## Contribute
 
-Please contribute! If you have any questions or bugs, [open an issue](https://github.com/RadValentin/postcss-prefix-selector/issues/new). Or, open a pull request with a fix.
-
-This project uses Mocha. If you submit a PR, please add appropriate tests and make sure that everything is green for your branch.
+See the [contribution guide](CONTRIBUTING.md) for what to include in a proposal
+or pull request and how to run the tests.
 
 ## License
 
