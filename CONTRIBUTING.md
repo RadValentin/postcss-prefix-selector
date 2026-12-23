@@ -1,6 +1,11 @@
 # Contribute
 
-Hey! Thanks for contributing!
+Hey! Thanks for wanting to contribute! This document explains how to
+report bugs, suggest features, and submit changes.
+
+### Issues
+
+### Pull-requests
 
 ### Testing
 
